@@ -1,0 +1,25 @@
+# Official discourse_docker bootstrap; PostgreSQL, Redis and web run in one image.
+templates:
+  - templates/postgres.template.yml
+  - templates/redis.template.yml
+  - templates/web.template.yml
+  - templates/web.ratelimited.template.yml
+params:
+  version: v2026.11.0
+  db_shared_buffers: 256MB
+env:
+  LANG: en_US.UTF-8
+  DISCOURSE_HOSTNAME: build.example.invalid
+  DISCOURSE_SKIP_EMAIL_SETUP: '1'
+  UNICORN_WORKERS: 2
+volumes:
+  - volume:
+      host: empinet-discourse-data
+      guest: /shared
+run:
+  # Only HTTP belongs on Traefik's shared network; databases stay inside this container.
+  - exec: printf '\nbind 127.0.0.1\nprotected-mode yes\n' >> /etc/redis/redis.conf
+  - replace:
+      filename: /etc/postgresql/18/main/postgresql.conf
+      from: "listen_addresses = '*'"
+      to: "listen_addresses = '127.0.0.1'"

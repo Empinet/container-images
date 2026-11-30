@@ -1,0 +1,3 @@
+# Local image builds and verification artifacts.
+.runtime/
+__pycache__/
