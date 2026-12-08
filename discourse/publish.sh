@@ -38,7 +38,8 @@ for arch in ('amd64', 'arm64'):
 print('Unchanged image source is already published for both architectures.')
 PY
     exit 0
-elif ! grep -q 'manifest unknown' "$temporary/error"; then
+elif ! grep -q 'manifest unknown' "$temporary/error" &&
+     ! grep -Fxq "ERROR: $release: not found" "$temporary/error"; then
     cat "$temporary/error" >&2
     exit 1
 fi

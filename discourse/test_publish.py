@@ -38,6 +38,9 @@ case "$4" in
   *)
     case "$MODE" in
       missing) echo 'manifest unknown' >&2; exit 1 ;;
+      not_found) echo "ERROR: $4: not found" >&2; exit 1 ;;
+      dns_failure) echo 'lookup ghcr.io: host not found' >&2; exit 1 ;;
+      other_reference) echo 'ERROR: ghcr.io/empinet/other:tag: not found' >&2; exit 1 ;;
       outage) echo 'registry unavailable' >&2; exit 1 ;;
       denied) echo 'denied' >&2; exit 1 ;;
       changed) label=old ;;
@@ -55,11 +58,13 @@ printf '{"linux/amd64":{"config":{"Labels":{"io.empinet.discourse-source":"%s"}}
             return result, trace.read_text().splitlines()
 
     def test_first_release_combines_tested_architectures_before_promotion(self):
-        result, trace = self.publish('missing')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        release = 'buildx imagetools create --tag ghcr.io/empinet/discourse:2026.11.0-1 ghcr.io/empinet/discourse:build-123-1'
-        self.assertIn(release, trace)
-        self.assertLess(trace.index('push ghcr.io/empinet/discourse:build-123-1-arm64'), trace.index(release))
+        for mode in ('missing', 'not_found'):
+            with self.subTest(mode=mode):
+                result, trace = self.publish(mode)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                release = 'buildx imagetools create --tag ghcr.io/empinet/discourse:2026.11.0-1 ghcr.io/empinet/discourse:build-123-1'
+                self.assertIn(release, trace)
+                self.assertLess(trace.index('push ghcr.io/empinet/discourse:build-123-1-arm64'), trace.index(release))
 
     def test_unchanged_release_is_not_overwritten(self):
         result, trace = self.publish('same')
@@ -67,7 +72,7 @@ printf '{"linux/amd64":{"config":{"Labels":{"io.empinet.discourse-source":"%s"}}
         self.assertFalse(any('create --tag ghcr.io/empinet/discourse:2026.' in line for line in trace))
 
     def test_failures_never_promote_release(self):
-        for mode in ('changed', 'arm_changed', 'outage', 'denied', 'failed_arch', 'bad_manifest'):
+        for mode in ('changed', 'arm_changed', 'outage', 'denied', 'failed_arch', 'bad_manifest', 'dns_failure', 'other_reference'):
             with self.subTest(mode=mode):
                 result, trace = self.publish(mode)
                 self.assertNotEqual(result.returncode, 0)
